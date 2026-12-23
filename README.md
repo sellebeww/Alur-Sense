@@ -141,7 +141,9 @@ Buka alamat yang ditampilkan (biasanya `http://localhost:5173`). Kredensial logi
 | `npm run dev` | Server pengembangan |
 | `npm run build` | Cek tipe TypeScript lalu build produksi ke `dist/` |
 | `npm run preview` | Pratinjau hasil build |
-| `npm test` | Tes mesin rekomendasi |
+| `npm test` | Tes mesin rekomendasi dan prinsip desain (Vitest) |
+| `npm run typecheck` | Cek tipe TypeScript |
+| `npm run lint` | Lint dengan oxlint |
 
 Data demo dapat dikembalikan lewat menu profil → **Reset data demo**.
 
@@ -154,6 +156,7 @@ src/
 ├── App.tsx          # Rute dan tata letak aplikasi
 ├── engine.ts        # Mesin rekomendasi (transparan, ilustratif)
 ├── engine.test.ts   # Tes mesin
+├── principle.test.tsx # Tes prinsip: tampilan tidak pernah mengklaim "terkonfirmasi"
 ├── data.ts          # Data demo fiktif dan definisi tipe
 ├── store.tsx        # State global dan persistensi
 ├── ui.tsx           # Komponen UI bersama

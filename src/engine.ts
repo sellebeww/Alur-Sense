@@ -47,13 +47,15 @@ export function recommend(inv: Inv, net: NetEl[]): RecState {
   recs.filter((r) => r.def.avail !== 'unavailable').sort((a, b) => b.value - a.value).forEach((r, i) => (r.rank = i + 1))
   recs.sort((a, b) => (a.rank || 99) - (b.rank || 99))
   const top = recs[0]
+  const contradictory = isContradictory(inv)
   return {
     recs, unc,
     insufficient: inv.evidence.length < 3,
-    contradictory: isContradictory(inv),
+    contradictory,
     incomplete: completeness(net) < 75 || (lead?.elements ?? []).some((id) => net.find((e) => e.id === id)?.status === 'unverified' || net.find((e) => e.id === id)?.status === 'unknown'),
     diminishing: !!top && top.value < 1,
-    strong: inv.hyps.find((h) => h.support === 3),
+    // Dukungan tidak disebut kuat selama hasil pemeriksaan saling bertentangan.
+    strong: contradictory ? undefined : inv.hyps.find((h) => h.support === 3),
   }
 }
 

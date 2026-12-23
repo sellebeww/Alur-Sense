@@ -4,5 +4,5 @@
     "moduleResolution": "bundler", "jsx": "react-jsx", "strict": true, "noEmit": true,
     "skipLibCheck": true, "allowImportingTsExtensions": true, "isolatedModules": true, "types": ["vite/client"]
   },
-  "include": ["src"], "exclude": ["src/engine.test.ts"]
+  "include": ["src"]
 }
