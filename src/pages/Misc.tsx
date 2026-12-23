@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '../store.tsx'
-import { Empty, Field, Notice, PageHeader, Pills, SearchBox, Tabs, dt } from '../ui.tsx'
+import { ME, useApp } from '../store.tsx'
+import { Confirm, Empty, Field, Notice, PageHeader, Pills, SearchBox, Tabs, dt } from '../ui.tsx'
 
 export function Notifications() {
   const { notifs, audit, readNotif } = useApp()
@@ -21,21 +21,22 @@ export function Notifications() {
 }
 
 export function SettingsPage() {
-  const { toast, lang, setLang, reset } = useApp()
-  const [tab, setTab] = useState('Organisasi'), [org, setOrg] = useState('PT Sentra Facility Management'), [prefs, setPrefs] = useState({ inv: true, appr: true, net: false })
+  const { toast, lang, setLang, reset, settings, saveSettings, canEdit } = useApp()
+  const [tab, setTab] = useState('Organisasi'), [f, setF] = useState(settings), [ask, setAsk] = useState(false)
+  const savable = canEdit && (tab === 'Organisasi' || tab === 'Notifikasi')
   return (
     <>
-      <PageHeader title="Pengaturan" sub="Profil organisasi, preferensi, dan keamanan." />
-      <Tabs tabs={['Organisasi', 'Profil', 'Notifikasi', 'Laporan', 'Bahasa', 'Keamanan']} value={tab} onChange={setTab} />
+      <PageHeader title="Pengaturan" sub="Profil organisasi, preferensi, dan data demo." />
+      <Tabs tabs={['Organisasi', 'Profil', 'Notifikasi', 'Bahasa', 'Data']} value={tab} onChange={setTab} />
       <div className="card col" style={{ maxWidth: 640 }}>
-        {tab === 'Organisasi' && <><Field label="Nama organisasi"><input value={org} onChange={(e) => setOrg(e.target.value)} /></Field><Field label="Email organisasi"><input defaultValue="ops@sentra-fm.example" /></Field></>}
-        {tab === 'Profil' && <><Field label="Nama"><input defaultValue="Andi Pratama" /></Field><Field label="Email"><input defaultValue="andi.pratama@sentra-fm.example" /></Field></>}
-        {tab === 'Notifikasi' && (['inv', 'appr', 'net'] as const).map((k) => <label key={k} className="row"><input type="checkbox" style={{ width: 16, height: 16 }} checked={prefs[k]} onChange={() => setPrefs({ ...prefs, [k]: !prefs[k] })} />{{ inv: 'Pembaruan investigasi', appr: 'Permintaan persetujuan', net: 'Perubahan jaringan' }[k]}</label>)}
-        {tab === 'Laporan' && <><Field label="Templat laporan"><select><option>Standar 13 bagian</option></select></Field><Field label="Tampilkan label data demonstrasi"><select><option>Selalu</option></select></Field></>}
+        {tab === 'Organisasi' && <><Field label="Nama organisasi"><input disabled={!canEdit} value={f.org} onChange={(e) => setF({ ...f, org: e.target.value })} /></Field><Field label="Email organisasi"><input type="email" disabled={!canEdit} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field></>}
+        {tab === 'Profil' && <><Field label="Nama"><input readOnly value={ME} /></Field><Field label="Email"><input readOnly value="andi.pratama@sentra-fm.example" /></Field><p className="sm muted">Akun demo tetap dan tidak dapat diubah.</p></>}
+        {tab === 'Notifikasi' && ([['Investigasi', 'Pembaruan investigasi'], ['Persetujuan', 'Permintaan persetujuan'], ['Jaringan', 'Perubahan jaringan']] as const).map(([k, l]) => <label key={k} className="row"><input type="checkbox" disabled={!canEdit} style={{ width: 16, height: 16 }} checked={!f.mute.includes(k)} onChange={() => setF({ ...f, mute: f.mute.includes(k) ? f.mute.filter((x) => x !== k) : [...f.mute, k] })} />{l}</label>)}
         {tab === 'Bahasa' && <><Field label="Bahasa antarmuka"><select value={lang} onChange={(e) => setLang(e.target.value)}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></Field>{lang === 'en' && <Notice>Terjemahan bahasa Inggris belum tersedia pada prototipe ini; antarmuka tetap Bahasa Indonesia.</Notice>}</>}
-        {tab === 'Keamanan' && <><Field label="Autentikasi dua langkah"><select><option>Dinonaktifkan (demo)</option></select></Field><button className="btn dng" style={{ alignSelf: 'flex-start' }} onClick={reset}>Reset data demo</button></>}
-        <button className="btn pri" style={{ alignSelf: 'flex-start' }} onClick={() => toast('Pengaturan disimpan.')}>Simpan</button>
+        {tab === 'Data' && <><p className="muted">Semua perubahan disimpan di peramban ini saja. Reset mengembalikan data contoh dan menghapus perubahan Anda.</p><button className="btn dng" style={{ alignSelf: 'flex-start' }} onClick={() => setAsk(true)}>Reset data demo</button></>}
+        {savable && <button className="btn pri" style={{ alignSelf: 'flex-start' }} disabled={!f.org.trim()} onClick={() => { saveSettings({ ...f, org: f.org.trim() }); toast('Pengaturan disimpan.') }}>Simpan</button>}
       </div>
+      {ask && <Confirm danger title="Reset data demo?" text="Semua investigasi, hasil, dan pengaturan yang Anda ubah di peramban ini akan dihapus." yes="Reset" onNo={() => setAsk(false)} onYes={() => { reset(); setAsk(false) }} />}
     </>
   )
 }
@@ -43,16 +44,16 @@ export function SettingsPage() {
 const TOPICS = [
   ['Memulai', 'Masuk, atur organisasi, tambahkan gedung, dan undang tim. Gunakan Reset data demo untuk memulai ulang skenario AS-0261.'],
   ['Membuat investigasi', 'Klik “Investigasi Baru”, isi lima langkah (informasi, masalah, jaringan, bukti awal, tinjau). Tanpa bukti awal, sistem menampilkan “bukti belum cukup”.'],
-  ['Memahami peta jaringan', 'Garis biru solid = diketahui; putus-putus abu = belum terverifikasi; titik-titik abu = tidak diketahui; penanda teal = terverifikasi; sorotan amber = area dicurigai (hipotesis, bukan kebocoran terkonfirmasi).'],
+  ['Memahami peta jaringan', 'Garis biru solid = diketahui; putus-putus abu = belum terverifikasi; titik-titik abu = tidak diketahui; penanda biru = terverifikasi; sorotan amber = area dicurigai (hipotesis, bukan kebocoran terkonfirmasi).'],
   ['Memahami rekomendasi diagnostik', 'Nilai = perkiraan perolehan informasi − penalti upaya − penalti dampak operasional. Ini model ilustratif yang transparan, bukan rumus rekayasa tervalidasi.'],
-  ['Mencatat hasil pemeriksaan', 'Pilih jenis, klasifikasi hasil, hipotesis terkait, dan kualitas data. Pemeriksaan yang memerlukan otorisasi tidak dapat disetujui tanpa prosedur yang disetujui.'],
+  ['Mencatat hasil pemeriksaan', 'Pilih jenis, klasifikasi hasil, hipotesis terkait, dan kualitas data. Pemeriksaan yang memerlukan otorisasi baru dapat dicatat setelah rencananya disetujui supervisor. Hasil yang ditolak tetap tercatat, tetapi pengaruhnya pada hipotesis dibatalkan.'],
   ['Membuat laporan', 'Buka Laporan & Analitik → Buat Laporan, pilih kasus, tinjau pratinjau 13 bagian, lalu Unduh PDF (dialog cetak) atau ekspor data.'],
-  ['Peran & hak akses', 'Teknisi mencatat hasil; Supervisor menyetujui; Manager melihat analitik; Administrator mengelola pengguna. Ganti peran demo di menu profil.'],
+  ['Peran & hak akses', 'Teknisi mencatat hasil; Supervisor menyetujui; Maintenance Manager juga dapat menyetujui; Administrator mengelola pengguna; Viewer hanya melihat. Ganti peran demo di menu profil.'],
   ['Pengelolaan data', 'Seluruh data demo disimpan lokal di peramban dan bersifat fiktif. Tidak ada sensor atau infrastruktur nyata yang terhubung.'],
 ]
 export function Help() {
   const [q, setQ] = useState('')
-  const list = TOPICS.filter(([t, b]) => `${t} ${b}`.toLowerCase().includes(q.toLowerCase()))
+  const list = TOPICS.filter(([t, b]) => `${t} ${b}`.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <>
       <PageHeader title="Pusat Bantuan" sub="Panduan singkat penggunaan AlurSense." />

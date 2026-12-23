@@ -81,7 +81,7 @@ function HeroNet() {
   const h = hov ? by[hov] : null
   return (
     <div className="cp-net card">
-      <div className="cp-net-h"><span className="xs">Jaringan contoh · data fiktif</span><span className="badge b-info">Hipotesis A · dukungan sedang</span></div>
+      <div className="cp-net-h"><span className="xs">Jaringan contoh · data fiktif</span></div>
       <svg viewBox="0 0 460 300" role="img" aria-label="Diagram contoh jaringan pipa dengan status dokumentasi tiap elemen">
         <defs><radialGradient id="cp-g"><stop offset="0" stopColor="#5BB6F5" stopOpacity=".5" /><stop offset="1" stopColor="#5BB6F5" stopOpacity="0" /></radialGradient></defs>
         <circle className="cp-pulse" cx="220" cy="150" r="46" fill="url(#cp-g)" />

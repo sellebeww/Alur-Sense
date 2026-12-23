@@ -80,7 +80,7 @@
 .cp-q button{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;text-align:left;border:0;background:none;padding:20px 2px;font:700 16px Manrope;color:var(--navy)}
 .cp-q button svg{width:20px;height:20px;flex:none;color:var(--tx3);transition:transform .25s}.cp-q.on button svg{transform:rotate(180deg);color:var(--teal)}
 .cp-a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s cubic-bezier(.2,.8,.2,1)}.cp-q.on .cp-a{grid-template-rows:1fr}
-.cp-a>div{overflow:hidden}.cp-a p{color:var(--tx2);line-height:1.7;padding:0 2px 20px;max-width:560px}
+.cp-a>div{overflow:hidden;visibility:hidden;transition:visibility .3s}.cp-q.on .cp-a>div{visibility:visible}.cp-a p{color:var(--tx2);line-height:1.7;padding:0 2px 20px;max-width:560px}
 
 /* cta */
 .cp-cta{position:relative;overflow:hidden;padding:84px 0;text-align:center;background:radial-gradient(600px 300px at 50% 120%,rgba(91,182,245,.3),transparent),linear-gradient(160deg,var(--navy),var(--blue))}

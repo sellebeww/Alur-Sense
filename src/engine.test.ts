@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { EXAMS, SEED_INV, SEED_NET, SUPPORT, baseInv, completeness, type Classification, type DocStatus, type Exam, type ExamId, type Hyp, type Inv, type NetEl } from './data.ts'
-import { applyResult, isContradictory, recommend, spatialU, supportLabel, type ResultInput } from './engine.ts'
+import { EXAMS, SEED_INV, SEED_NET, SUPPORT, baseInv, completeness, csvRow, fmt, netOf, stats, type Classification, type DocStatus, type Exam, type ExamId, type Hyp, type Inv, type NetEl } from './data.ts'
+import { applyResult, isContradictory, recommend, rejectResult, spatialU, supportLabel, type ResultInput } from './engine.ts'
 
 const inv = SEED_INV[0] // AS-0261: H-A dukungan 2, H-B dan H-C dukungan 1
 const MENDUKUNG = 'Mendukung hipotesis', MELEMAHKAN = 'Melemahkan hipotesis'
@@ -137,5 +137,59 @@ describe('prinsip README: tidak pernah "terkonfirmasi" tanpa bukti', () => {
       expect(next.outcome).toBeUndefined()
       expect(JSON.stringify(recommend(next, SEED_NET).recs)).not.toMatch(/terkonfirmasi/i)
     }
+  })
+})
+
+describe('menolak hasil pemeriksaan', () => {
+  const last = (i: Inv) => i.exams.at(-1)!.id
+  const sorted = (i: Inv) => i.hyps.map((h) => ({ ...h, missing: [...h.missing].sort() }))
+  test.each<[Classification, string]>([[MENDUKUNG, 'Baik'], [MELEMAHKAN, 'Baik'], [MENDUKUNG, 'Rendah'], ['Tidak meyakinkan', 'Baik']])('%s (%s): hipotesis dan ketidakpastian kembali seperti semula', (cls, quality) => {
+    const next = record(inv, { cls, quality })
+    const back = rejectResult(next, last(next), 'Rina')
+    expect(sorted(back)).toEqual(sorted(inv))
+    expect(back.tempUnc).toBeCloseTo(inv.tempUnc)
+    expect(recommend(back, SEED_NET).recs.map((r) => r.value)).toEqual(recommend(inv, SEED_NET).recs.map((r) => r.value))
+  })
+  test('bukti tetap tersimpan dengan tanda ditolak dan data asal tidak berubah', () => {
+    const next = record(inv, {}), before = structuredClone(next)
+    const back = rejectResult(next, last(next), 'Rina')
+    expect(back.evidence.at(-1)).toMatchObject({ rejected: true, kind: 'neutral' })
+    expect(back.exams.at(-1)!.review).toBe('Ditolak')
+    expect(next).toEqual(before)
+    expect(rejectResult(back, last(back), 'Rina')).toBe(back)
+  })
+  test('dua hasil mendukung di batas atas: menolak salah satu tidak menghapus pengaruh yang lain', () => {
+    const next = record(inv, {}, { type: 'acoustic' }) // 2 -> 3 -> tetap 3
+    const satu = rejectResult(next, next.exams[0].id, 'Rina')
+    expect(support(satu, 'H-A')).toBe(3)
+    expect(support(rejectResult(satu, next.exams[1].id, 'Rina'), 'H-A')).toBe(2)
+  })
+  test('hasil yang ditolak tidak lagi dihitung bertentangan', () => {
+    const next = record(inv, {}, { type: 'visual', cls: MELEMAHKAN })
+    expect(isContradictory(next)).toBe(true)
+    expect(isContradictory(rejectResult(next, last(next), 'Rina'))).toBe(false)
+  })
+})
+
+describe('data', () => {
+  test('gedung tanpa diagram tidak meminjam jaringan gedung lain', () => {
+    expect(netOf('Gedung Arunika', SEED_NET)).toEqual([])
+    expect(completeness([])).toBe(0)
+    expect(SEED_INV.filter((i) => i.building !== 'Gedung Sentra Utama').flatMap((i) => i.hyps.flatMap((h) => h.elements))).toEqual([])
+  })
+  test('statistik dihitung dari kasus selesai', () => {
+    const e = { ...exam('Tidak meyakinkan'), type: 'meter' as const }
+    const i = baseInv({ id: 'T', title: 'T', status: 'Selesai', created: '2026-10-01', updated: '2026-10-05T10:00', exams: [e, e, { ...e, type: 'docs' }] })
+    expect(stats([i, inv])).toEqual({ avgExams: 3, avgDays: 4, repeats: 1 })
+    expect(stats([])).toEqual({ avgExams: 0, avgDays: 0, repeats: 0 })
+  })
+  test('kasus contoh tidak selesai sebelum dibuat', () => {
+    expect(SEED_INV.filter((i) => i.updated.slice(0, 10) < i.created)).toEqual([])
+  })
+  test('CSV meng-escape kutip dan menetralkan formula', () => {
+    expect(csvRow(['a "b"', '=1+1', 'x,y'])).toBe(`"a ""b""","'=1+1","x,y"`)
+  })
+  test('tanggal tanpa jam tidak bergeser hari', () => {
+    expect(fmt('2026-11-09')).toContain('09')
   })
 })

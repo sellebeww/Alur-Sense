@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Maximize2, Minus, Plus, RotateCcw } from 'lucide-react'
 import { useApp } from '../store.tsx'
-import { DocBadge, Notice, Skel, docLabel, dt, useLoading } from '../ui.tsx'
+import { DocBadge, Notice, docLabel, dt } from '../ui.tsx'
 import { completeness, type DocStatus, type Hyp, type Inv, type NetEl } from '../data.ts'
 
 const STY: Record<DocStatus, { stroke: string; dash?: string; w: number }> = {
@@ -12,8 +12,7 @@ const LAYERS = [['zones', 'Zona'], ['suspected', 'Area dicurigai'], ['unverified
 const HOME = { x: 20, y: 30, k: 0.7 }
 
 export default function NetworkView({ inv, compact }: { inv?: Inv; compact?: boolean }) {
-  const { net, netHist, setNetStatus, toast } = useApp()
-  const loading = useLoading(500)
+  const { net, netHist, setNetStatus, toast, canEdit } = useApp()
   const [tf, setTf] = useState(HOME), [sel, setSel] = useState<string | null>(inv ? 'P-04' : null), [note, setNote] = useState('')
   const [layers, setLayers] = useState({ zones: true, suspected: !!inv, unverified: true, unknown: true, labels: true })
   const svg = useRef<SVGSVGElement>(null), drag = useRef<{ x: number; y: number } | null>(null)
@@ -24,12 +23,12 @@ export default function NetworkView({ inv, compact }: { inv?: Inv; compact?: boo
     return m
   }, [inv])
   const fit = () => ({ x: 24, y: 34, k: Math.max(0.6, Math.min(1, ((svg.current?.clientWidth ?? 800) - 48) / 1000)) })
-  useEffect(() => { if (!loading) setTf(fit()) }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setTf(fit()), []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // zoom roda mouse; listener non-pasif agar halaman tidak ikut scroll
     const s = svg.current; if (!s) return
     const w = (e: WheelEvent) => { e.preventDefault(); setTf((t) => ({ ...t, k: Math.min(2.5, Math.max(0.4, t.k * (e.deltaY < 0 ? 1.1 : 0.9))) })) }
     s.addEventListener('wheel', w, { passive: false }); return () => s.removeEventListener('wheel', w)
-  }, [loading])
+  }, [])
   const zoom = (f: number) => setTf((t) => ({ ...t, k: Math.min(2.5, Math.max(0.4, t.k * f)) }))
   const shown = (e: NetEl) => (e.status !== 'unverified' || layers.unverified) && (e.status !== 'unknown' || layers.unknown) && (e.type !== 'Zona' || layers.zones)
   const cur = sel ? node(sel) : undefined
@@ -39,7 +38,6 @@ export default function NetworkView({ inv, compact }: { inv?: Inv; compact?: boo
   const evidence = cur && inv ? inv.evidence.filter((e) => e.text.includes(cur.id) || inv.hyps.some((h) => h.elements.includes(cur.id) && (h.id === e.for || (e.type === 'Dokumentasi' && cur.status !== 'verified')))) : []
   const mid = (e: NetEl) => { const a = node(e.from!), b = node(e.to!); return { x: (a.x! + b.x!) / 2, y: (a.y! + b.y!) / 2 } }
 
-  if (loading) return <div className="nv"><Skel h={560} /><Skel h={560} /></div>
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="row between wrap">
@@ -50,7 +48,7 @@ export default function NetworkView({ inv, compact }: { inv?: Inv; compact?: boo
         <div className="nvc">
           <svg ref={svg} role="img" aria-label="Diagram skematik jaringan pipa" onPointerDown={(e) => { if ((e.target as Element).closest('[data-el]')) return; drag.current = { x: e.clientX, y: e.clientY }; (e.currentTarget as Element).setPointerCapture(e.pointerId) }}
             onPointerMove={(e) => { if (!drag.current) return; const d = { dx: e.clientX - drag.current.x, dy: e.clientY - drag.current.y }; drag.current = { x: e.clientX, y: e.clientY }; setTf((t) => ({ ...t, x: t.x + d.dx, y: t.y + d.dy })) }}
-            onPointerUp={() => (drag.current = null)} onClick={(e) => { if (!(e.target as Element).closest('[data-el]')) setSel(null) }}>
+            onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} onClick={(e) => { if (!(e.target as Element).closest('[data-el]')) setSel(null) }}>
             <g transform={`translate(${tf.x} ${tf.y}) scale(${tf.k})`}>
               {layers.suspected && [...suspected].filter(([id, s]) => s > 0 && shown(node(id))).map(([id, s]) => { const e = node(id); const fo = 0.1 + s * 0.09
                 if (e.kind === 'node') return <rect key={id} x={e.x! - 52} y={e.y! - 44} width={104} height={88} rx={22} fill="#D69B38" opacity={fo} />
@@ -72,14 +70,14 @@ export default function NetworkView({ inv, compact }: { inv?: Inv; compact?: boo
                 return (
                   <g key={e.id} data-el tabIndex={0} role="button" aria-label={`${e.type} ${e.name}, ${docLabel(e.status)}`} style={{ cursor: 'pointer', outline: 'none' }} onClick={() => setSel(e.id)} onKeyDown={(k) => k.key === 'Enter' && setSel(e.id)}>
                     {shape}
-                    <text x={e.x} y={e.y! + 4} textAnchor="middle" fontSize={e.type === 'Zona' ? 13 : 11} fontWeight={700} fill={e.type === 'Sumber pasokan' ? '#fff' : '#0E2A55'}>{e.type === 'Sumber pasokan' ? 'SUP' : e.type === 'Meter' ? 'M-01' : e.id}</text>
+                    <text x={e.x} y={e.y! + 4} textAnchor="middle" fontSize={e.type === 'Zona' ? 13 : 11} fontWeight={700} fill={e.type === 'Sumber pasokan' ? '#fff' : '#0E2A55'}>{e.type === 'Sumber pasokan' ? 'SUP' : e.id}</text>
                     {layers.labels && <text x={e.x} y={e.y! + (e.type === 'Zona' ? 42 : 40)} textAnchor="middle" fontSize={11} fill="#5F7089">{e.type === 'Zona' ? (e.location.startsWith('Gedung') ? 'Zona' : e.location) : e.type}</text>}
                     {e.status === 'verified' && e.type !== 'Zona' && <circle cx={e.x! + 15} cy={e.y! - 15} r={5.5} fill="#0A6ED1" stroke="#fff" strokeWidth={1.5} />}
                   </g>) })}
             </g>
           </svg>
           <div className="zc" role="group" aria-label="Kontrol tampilan"><button className="ib" style={{ background: '#fff', border: '1px solid var(--line)' }} aria-label="Perbesar" onClick={() => zoom(1.2)}><Plus /></button><button className="ib" style={{ background: '#fff', border: '1px solid var(--line)' }} aria-label="Perkecil" onClick={() => zoom(0.83)}><Minus /></button><button className="ib" style={{ background: '#fff', border: '1px solid var(--line)' }} aria-label="Reset tampilan" onClick={() => { setTf(fit()); toast('Tampilan jaringan direset.', 'info') }}><RotateCcw /></button></div>
-          <div className="sm faint" style={{ position: 'absolute', left: 12, bottom: 10 }}><Maximize2 size={12} style={{ verticalAlign: -2 }} /> Seret untuk menggeser · roda mouse untuk zoom · klik elemen untuk detail</div>
+          <div className="sm faint" style={{ position: 'absolute', left: 12, bottom: 10, maxWidth: 'calc(100% - 76px)' }}><Maximize2 size={12} style={{ verticalAlign: -2 }} /> Seret untuk menggeser · roda mouse untuk zoom · klik elemen untuk detail</div>
         </div>
         <aside className="card" aria-label="Detail elemen jaringan" style={{ maxHeight: compact ? undefined : 560, overflow: 'auto' }}>
           <h3>Detail Elemen Jaringan</h3>
@@ -95,10 +93,10 @@ export default function NetworkView({ inv, compact }: { inv?: Inv; compact?: boo
               <div><p className="xs">{cur.kind === 'node' ? 'Segmen terkait' : 'Node ujung'}</p><div className="row wrap" style={{ marginTop: 4 }}>{related.map((r) => <button key={r.id} className="pill" onClick={() => setSel(r.id)}>{r.id}</button>)}</div></div>
               <div><p className="xs">Bukti terkait</p>{evidence.length ? evidence.map((e) => <div key={e.id} className="sm" style={{ marginTop: 4 }}>• {e.text}</div>) : <p className="sm muted">Belum ada bukti tertaut{inv ? '' : ' (buka melalui investigasi untuk melihat bukti)'}.</p>}</div>
               <label className="f">Perbarui status dokumentasi
-                <select value={cur.status} onChange={(e) => { setNetStatus(cur.id, e.target.value as DocStatus); toast(`${cur.id}: ${docLabel(e.target.value as DocStatus)}`) }}>{(['verified', 'known', 'unverified', 'unknown'] as DocStatus[]).map((s) => <option key={s} value={s}>{docLabel(s)}</option>)}</select></label>
+                <select disabled={!canEdit} value={cur.status} onChange={(e) => { setNetStatus(cur.id, e.target.value as DocStatus); toast(`${cur.id}: ${docLabel(e.target.value as DocStatus)}`) }}>{(['verified', 'known', 'unverified', 'unknown'] as DocStatus[]).map((s) => <option key={s} value={s}>{docLabel(s)}</option>)}</select></label>
               <div><p className="xs">Catatan</p>{cur.notes.map((n, i) => <div key={i} className="sm" style={{ marginTop: 3 }}>• {n}</div>)}
-                <div className="row" style={{ marginTop: 6 }}><input aria-label="Tambah catatan" placeholder="Tambah catatan…" value={note} onChange={(e) => setNote(e.target.value)} /><button className="btn sm" onClick={() => { if (note.trim()) { setNetStatus(cur.id, cur.status, note.trim()); setNote(''); toast('Catatan ditambahkan.') } }}>Tambah</button></div></div>
-              <div><p className="xs">Riwayat verifikasi</p>{netHist.filter((h) => h.el === cur.id).map((h) => <div key={h.id} className="sm" style={{ marginTop: 3 }}>{dt(h.date)} · {h.who}: {h.what} ({h.prev} → {h.next})</div>)}{!netHist.some((h) => h.el === cur.id) && <p className="sm muted">Belum ada perubahan tercatat.</p>}</div>
+                {canEdit && <div className="row" style={{ marginTop: 6 }}><input aria-label="Tambah catatan" placeholder="Tambah catatan…" value={note} onChange={(e) => setNote(e.target.value)} /><button className="btn sm" onClick={() => { if (note.trim()) { setNetStatus(cur.id, cur.status, note.trim()); setNote(''); toast('Catatan ditambahkan.') } }}>Tambah</button></div>}</div>
+              <div><p className="xs">Riwayat verifikasi</p>{netHist.filter((h) => h.el === cur.id).map((h) => <div key={h.id} className="sm" style={{ marginTop: 3 }}>{dt(h.date)} · {h.who}: {h.what} ({docLabel(h.prev)} → {docLabel(h.next)})</div>)}{!netHist.some((h) => h.el === cur.id) && <p className="sm muted">Belum ada perubahan tercatat.</p>}</div>
             </div>)}
         </aside>
       </div>
@@ -106,7 +104,7 @@ export default function NetworkView({ inv, compact }: { inv?: Inv; compact?: boo
         <span><svg><line x1="0" y1="4" x2="30" y2="4" stroke="#5686B4" strokeWidth="3" /></svg>Segmen diketahui</span>
         <span><svg><line x1="0" y1="4" x2="30" y2="4" stroke="#8E9CB1" strokeWidth="3" strokeDasharray="7 5" /></svg>Koneksi belum terverifikasi</span>
         <span><svg><line x1="0" y1="4" x2="30" y2="4" stroke="#A9B6BC" strokeWidth="3.5" strokeDasharray="1 7" strokeLinecap="round" /></svg>Segmen tidak diketahui</span>
-        <span><svg style={{ width: 14 }}><circle cx="7" cy="4" r="4" fill="#0A6ED1" /></svg>Terverifikasi (penanda teal)</span>
+        <span><svg style={{ width: 14 }}><circle cx="7" cy="4" r="4" fill="#0A6ED1" /></svg>Terverifikasi (penanda biru)</span>
         {inv && <span><svg style={{ width: 22, height: 12 }}><rect width="22" height="12" rx="4" fill="#D69B38" opacity=".35" /></svg>Area dicurigai (hipotesis, belum terkonfirmasi)</span>}
         <span className="faint">Garis merah tidak dipakai: tidak ada kebocoran yang terkonfirmasi.</span></div></div>
     </div>

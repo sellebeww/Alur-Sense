@@ -6,6 +6,7 @@ export type ExamId = 'visual' | 'meter' | 'acoustic' | 'sensor' | 'docs' | 'cont
 export type Role = 'Administrator' | 'Maintenance Manager' | 'Supervisor' | 'Teknisi' | 'Viewer'
 export type Classification = 'Mendukung hipotesis' | 'Melemahkan hipotesis' | 'Tidak meyakinkan' | 'Tidak ada temuan signifikan' | 'Perlu review lanjutan'
 
+export const ROLES: Role[] = ['Teknisi', 'Supervisor', 'Maintenance Manager', 'Administrator', 'Viewer']
 export const STATUSES: Status[] = ['Draft', 'Berjalan', 'Menunggu Review', 'Ditunda', 'Selesai']
 export const SUPPORT = ['Bukti belum cukup', 'Dukungan terbatas', 'Dukungan sedang', 'Dukungan kuat'] as const
 
@@ -14,11 +15,13 @@ export interface NetEl {
   status: DocStatus; source: string; verified?: string; x?: number; y?: number; from?: string; to?: string; notes: string[]
 }
 export interface NetChange { id: string; el: string; who: string; what: string; prev: string; next: string; date: string }
-export interface Evidence { id: string; type: string; text: string; date: string; source: string; quality: string; for?: string; kind: 'support' | 'against' | 'neutral'; sim?: boolean }
+export interface Evidence { id: string; type: string; text: string; date: string; source: string; quality: string; for?: string; kind: 'support' | 'against' | 'neutral'; sim?: boolean; rejected?: boolean }
 export interface Hyp { id: string; title: string; support: 0 | 1 | 2 | 3; elements: string[]; supporting: string[]; against: string[]; missing: string[] }
 export interface Exam {
   id: string; inv: string; type: ExamId; tech: string; date: string; element: string; status: 'Direncanakan' | 'Menunggu Persetujuan' | 'Disetujui' | 'Draft' | 'Selesai'
   review: 'Belum' | 'Menunggu Review' | 'Disetujui' | 'Ditolak'; cls?: Classification; summary?: string; target?: string; quality?: string; procedure?: string; ref?: string; sim?: boolean
+  support?: string; against?: string; equip?: string; notes?: string; files?: string
+  effect?: { delta: number; tempF: number; missing: string[]; ev: string } // pengaruh hasil, agar dapat dibatalkan saat ditolak
 }
 export interface RecSnap { at: string; trigger: string; top: ExamId | null; ranking: { type: ExamId; value: number }[] }
 export interface TLEvent { id: string; at: string; who: string; text: string }
@@ -28,10 +31,14 @@ export interface Inv {
   evidence: Evidence[]; hyps: Hyp[]; exams: Exam[]; recHistory: RecSnap[]; timeline: TLEvent[]
   tempUnc: number // sisa ketidakpastian pola waktu (0..1)
   decisions: { at: string; who: string; text: string }[]; outcome?: string
+  intake?: [string, string][] // isian formulir awal yang bukan bukti
 }
 export interface User { id: string; name: string; email: string; role: Role; buildings: string[]; active: boolean; last: string }
 export interface Building { id: string; name: string; address: string; category: string; floors: number; age: number; docs: string; updated: string; notes: string }
 export interface Notif { id: string; type: 'Investigasi' | 'Persetujuan' | 'Jaringan' | 'Tim'; text: string; at: string; to: string; read: boolean }
+export interface Template { name: string; building: string }
+export interface ImportFile { id: string; name: string; status: 'Menunggu' | 'Disetujui' | 'Ditolak' }
+export interface Settings { org: string; email: string; mute: Notif['type'][] }
 export interface Audit { id: string; who: string; action: string; obj: string; at: string }
 
 export interface ExamDef {
@@ -74,20 +81,24 @@ export const SEED_NET: NetEl[] = [
   el('P-05', 'seg', 'Segmen pipa', 'P-05', 'known', undefined, undefined, 'J-02', 'ZB2'),
   el('UNK-01', 'seg', 'Koneksi tidak diketahui', 'Koneksi tak dikenal ZC1–ZB2', 'unknown', undefined, undefined, 'ZC1', 'ZB2', { desc: 'Kemungkinan koneksi lintas cabang; tidak ada dokumen.' }),
 ]
+// Hanya gedung ini yang punya diagram jaringan pada data demo.
+export const NET_BUILDING = 'Gedung Sentra Utama'
+export const netOf = (building: string, net: NetEl[]) => (building === NET_BUILDING ? net : [])
+export const unverifiedIds = (net: NetEl[]) => net.filter((e) => e.status === 'unverified' || e.status === 'unknown').map((e) => e.id).join(', ')
 // bobot kelengkapan dokumentasi (angka ilustratif)
-export const completeness = (net: NetEl[]) => Math.round((net.reduce((s, e) => s + ({ verified: 1, known: 0.62, unverified: 0.3, unknown: 0 }[e.status]), 0) / net.length) * 100)
+export const completeness = (net: NetEl[]) => net.length === 0 ? 0 : Math.round((net.reduce((s, e) => s + ({ verified: 1, known: 0.62, unverified: 0.3, unknown: 0 }[e.status]), 0) / net.length) * 100)
 
 const ev = (id: string, type: string, text: string, date: string, source: string, quality: string, kind: Evidence['kind'] = 'neutral', f?: string): Evidence => ({ id, type, text, date, source, quality, kind, for: f, sim: true })
-export const genHyps = (n: string): Hyp[] => [
+export const genHyps = (n: string, building = NET_BUILDING): Hyp[] => [
   { id: n + '-A', title: 'Kemungkinan kebocoran pada zona terdampak', support: 1, elements: ['ZB1'], supporting: ['Observasi lembap dilaporkan'], against: [], missing: ['Konfirmasi pemeriksaan'] },
   { id: n + '-B', title: 'Sambungan segmen belum terdokumentasi', support: 1, elements: ['P-04', 'J-02'], supporting: [], against: [], missing: ['Dokumentasi sambungan'] },
   { id: n + '-C', title: 'Masalah pada cabang terhubung lain', support: 1, elements: ['BR-C', 'UNK-01'], supporting: [], against: [], missing: ['Bukti spesifik'] },
-]
+].map((h) => ({ ...h, support: 1 as const, elements: building === NET_BUILDING ? h.elements : [] }))
 export const baseInv = (p: Partial<Inv> & Pick<Inv, 'id' | 'title'>): Inv => ({
   building: 'Gedung Sentra Utama', floor: 'Lantai 2', zone: 'Blok B', tech: 'Andi Pratama', supervisor: 'Rina Putri', priority: 'Sedang', status: 'Berjalan',
   category: 'Penggunaan air tidak terjelaskan', desc: 'Laporan anomali yang sedang diselidiki.', created: '2026-10-20', updated: '2026-11-05T09:00', recurring: false, symptoms: ['Pola penggunaan air tidak biasa'],
-  evidence: [ev('E-1', 'Laporan', 'Laporan awal dari penghuni gedung.', '2026-10-20', 'Helpdesk', 'Cukup'), ev('E-2', 'Observasi', 'Observasi lapangan awal.', '2026-10-21', 'Teknisi', 'Cukup')],
-  hyps: genHyps(p.id), exams: [], recHistory: [], timeline: [{ id: 'T0', at: p.created ?? '2026-10-20', who: 'Sistem', text: 'Investigasi dibuat.' }], tempUnc: 0.9, decisions: [], ...p,
+  evidence: [ev('E-1', 'Laporan', 'Laporan awal dari penghuni gedung.', p.created ?? '2026-10-20', 'Helpdesk', 'Cukup'), ev('E-2', 'Observasi', 'Observasi lapangan awal.', p.created ?? '2026-10-20', 'Teknisi', 'Cukup')],
+  hyps: genHyps(p.id, p.building), exams: [], recHistory: [], timeline: [{ id: 'T0', at: p.created ?? '2026-10-20', who: 'Sistem', text: 'Investigasi dibuat.' }], tempUnc: 0.9, decisions: [], ...p,
 })
 
 const AS261: Inv = baseInv({
@@ -122,13 +133,16 @@ const ROWS: [string, string, string, string, string, string, Priority, Status, s
   ['AS-0250', 'Suara Aliran di Shaft', 'Gedung Sentra Utama', 'Lantai 3', 'Blok B', 'Andi Pratama', 'Sedang', 'Berjalan', 'Perilaku aliran tidak terduga', '2026-10-26T11:00'],
 ]
 const names = ['Andi Pratama', 'Rina Putri', 'Budi Santoso']
+const seedExam = (inv: string, k: number, type: ExamId, tech: string, date: string, review: Exam['review'], element = ''): Exam => ({ id: `EX-${String(k + 1).padStart(3, '0')}-${inv.slice(-4)}`, inv, type, tech, date, element, status: 'Selesai', review, cls: 'Tidak meyakinkan', summary: 'Hasil dicatat (data contoh).', quality: 'Cukup', sim: true })
+const daysBefore = (date: string, n: number) => new Date(+new Date(date.slice(0, 10)) - n * 864e5).toISOString().slice(0, 10)
 const filler: Inv[] = Array.from({ length: 22 }, (_, i) => {
   const id = `AS-${String(249 - i).padStart(4, '0')}`
-  return baseInv({ id, title: ['Verifikasi Pembacaan Meter', 'Tinjauan Rembesan Dinding', 'Anomali Aliran Malam', 'Cek Sambungan Cabang', 'Pemeriksaan Koridor'][i % 5], status: 'Selesai', priority: (['Rendah', 'Sedang', 'Tinggi'] as Priority[])[i % 3], building: ['Gedung Sentra Utama', 'Gedung Arunika', 'Kompleks Perkantoran Merdeka'][i % 3], tech: names[i % 3], created: '2026-10-0' + ((i % 9) + 1), updated: `2026-10-${String(28 - (i % 20)).padStart(2, '0')}T10:00`, outcome: 'Selesai (data contoh).' })
+  return baseInv({ id, title: ['Verifikasi Pembacaan Meter', 'Tinjauan Rembesan Dinding', 'Anomali Aliran Malam', 'Cek Sambungan Cabang', 'Pemeriksaan Koridor'][i % 5], status: 'Selesai', priority: (['Rendah', 'Sedang', 'Tinggi'] as Priority[])[i % 3], building: ['Gedung Sentra Utama', 'Gedung Arunika', 'Kompleks Perkantoran Merdeka'][i % 3], tech: names[i % 3], created: '2026-10-0' + ((i % 9) + 1), updated: `2026-10-${String(28 - (i % 20)).padStart(2, '0')}T10:00`, outcome: 'Selesai (data contoh).',
+    exams: Array.from({ length: 1 + (i % 3) }, (_, k) => seedExam(id, k, (['meter', 'visual', 'docs', 'acoustic', 'meter'] as ExamId[])[(i + k * 2) % 5], names[i % 3], `2026-10-${String(28 - (i % 20)).padStart(2, '0')}`, 'Disetujui')) })
 })
-const others: Inv[] = ROWS.map(([id, title, building, floor, zone, tech, priority, status, category, updated]) =>
-  baseInv({ id, title, building, floor, zone, tech, priority, status, category, updated, created: updated.slice(0, 10), supervisor: tech === 'Rina Putri' ? 'Budi Santoso' : 'Rina Putri', outcome: status === 'Selesai' ? 'Zona terdampak teridentifikasi setelah verifikasi sesuai prosedur resmi (data contoh).' : undefined,
-    exams: status === 'Selesai' ? [{ id: 'X-' + id, inv: id, type: 'meter', tech, date: updated.slice(0, 10), element: 'M-01', status: 'Selesai', review: 'Disetujui', cls: 'Mendukung hipotesis', summary: 'Pola anomali terkonfirmasi (data contoh).', sim: true }] : [] }))
+const others: Inv[] = ROWS.map(([id, title, building, floor, zone, tech, priority, status, category, updated], n) =>
+  baseInv({ id, title, building, floor, zone, tech, priority, status, category, updated, created: daysBefore(updated, 3 + (n % 4)), supervisor: tech === 'Rina Putri' ? 'Budi Santoso' : 'Rina Putri', outcome: status === 'Selesai' ? 'Zona terdampak teridentifikasi setelah verifikasi sesuai prosedur resmi (data contoh).' : undefined,
+    exams: status === 'Selesai' || status === 'Menunggu Review' ? [seedExam(id, 0, status === 'Selesai' ? 'meter' : 'visual', tech, updated.slice(0, 10), status === 'Selesai' ? 'Disetujui' : 'Menunggu Review', building !== NET_BUILDING ? '' : status === 'Selesai' ? 'M-01' : 'ZA1')] : [] }))
 
 export const SEED_INV: Inv[] = [AS261, ...others, ...filler]
 
@@ -146,20 +160,42 @@ export const SEED_BUILDINGS: Building[] = [
   { id: 'b3', name: 'Kompleks Perkantoran Merdeka', address: 'Jl. Merdeka Raya No. 8, Surabaya', category: 'Kompleks perkantoran', floors: 4, age: 12, docs: 'Belum ada', updated: '2026-10-28', notes: 'Tiga sayap bangunan; dokumentasi sedang dikumpulkan.' },
 ]
 export const SEED_NOTIFS: Notif[] = [
-  { id: 'n1', type: 'Investigasi', text: 'Hasil pemeriksaan baru dikirim untuk AS-0261.', at: '2026-11-09T08:40', to: '/investigations/AS-0261', read: false },
-  { id: 'n2', type: 'Persetujuan', text: 'Persetujuan supervisor diperlukan untuk AS-0260.', at: '2026-11-08T11:05', to: '/investigations/AS-0260', read: false },
+  { id: 'n1', type: 'Investigasi', text: 'Investigasi AS-0261 ditugaskan kepada Andi Pratama.', at: '2026-11-09T08:40', to: '/investigations/AS-0261', read: false },
+  { id: 'n2', type: 'Persetujuan', text: 'Hasil pemeriksaan AS-0260 menunggu review supervisor.', at: '2026-11-08T11:05', to: '/investigations/AS-0260', read: false },
   { id: 'n3', type: 'Jaringan', text: 'Dokumentasi jaringan Gedung Sentra Utama diperbarui.', at: '2026-11-08T10:12', to: '/networks', read: false },
   { id: 'n4', type: 'Investigasi', text: 'Investigasi AS-0259 telah selesai.', at: '2026-11-06T15:30', to: '/investigations/AS-0259', read: true },
   { id: 'n5', type: 'Tim', text: 'Rekomendasi diagnostik AS-0258 diperbarui.', at: '2026-11-05T10:05', to: '/investigations/AS-0258', read: true },
 ]
 export const SEED_AUDIT: Audit[] = [
+  { id: 'a3', who: 'Rina Putri', action: 'Memperbarui dokumentasi jaringan', obj: 'Gedung Sentra Utama', at: '2026-11-08T10:12' },
   { id: 'a1', who: 'Rina Putri', action: 'Menyetujui rencana pemeriksaan', obj: 'AS-0259', at: '2026-11-06T14:50' },
   { id: 'a2', who: 'Dewi Anggraini', action: 'Mengubah peran pengguna', obj: 'Tomi Hartono → Viewer', at: '2026-11-04T09:12' },
-  { id: 'a3', who: 'Rina Putri', action: 'Memperbarui dokumentasi jaringan', obj: 'Gedung Sentra Utama', at: '2026-11-08T10:12' },
 ]
 export const SEED_NETHIST: NetChange[] = [
-  { id: 'c1', el: 'P-04', who: 'Rina Putri', what: 'Status dokumentasi', prev: 'Dikenal', next: 'Belum terverifikasi', date: '2026-11-08' },
+  { id: 'c1', el: 'P-04', who: 'Rina Putri', what: 'Status dokumentasi', prev: 'Terdokumentasi', next: 'Belum terverifikasi', date: '2026-11-08' },
   { id: 'c2', el: 'UNK-01', who: 'Andi Pratama', what: 'Elemen ditambahkan', prev: '—', next: 'Tidak diketahui', date: '2026-11-07' },
 ]
-export const fmt = (s: string) => { const d = new Date(s); return isNaN(+d) ? s : d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', ...(s.length > 10 ? { hour: '2-digit', minute: '2-digit' } : {}) }) }
-export const NOW = () => new Date().toISOString().slice(0, 16)
+export const SEED_SETTINGS: Settings = { org: 'PT Sentra Facility Management', email: 'ops@sentra-fm.example', mute: [] }
+
+// Tanggal tanpa jam dibaca sebagai waktu lokal agar tidak bergeser sehari di zona waktu lain.
+export const fmt = (s: string) => { const d = new Date(s.length === 10 ? s + 'T00:00' : s); return isNaN(+d) ? s : d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', ...(s.length > 10 ? { hour: '2-digit', minute: '2-digit' } : {}) }) }
+/** Waktu lokal, format YYYY-MM-DDTHH:mm. */
+export const NOW = () => { const d = new Date(); return new Date(+d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16) }
+export const TODAY = () => NOW().slice(0, 10)
+
+/** Nama teknisi/supervisor aktif; `current` tetap disertakan walau sudah nonaktif. */
+export const techNames = (users: User[], current?: string) => [...new Set([...(current ? [current] : []), ...users.filter((u) => u.active && (u.role === 'Teknisi' || u.role === 'Supervisor')).map((u) => u.name)])]
+
+/** Metrik yang dihitung dari investigasi berstatus Selesai. */
+export function stats(inv: Inv[]) {
+  const done = inv.filter((i) => i.status === 'Selesai'), n = done.length || 1
+  const finished = (i: Inv) => i.exams.filter((e) => e.status === 'Selesai')
+  return {
+    avgExams: done.reduce((s, i) => s + finished(i).length, 0) / n,
+    avgDays: done.reduce((s, i) => s + Math.max(0, +new Date(i.updated.slice(0, 10)) - +new Date(i.created.slice(0, 10))) / 864e5, 0) / n,
+    repeats: inv.reduce((s, i) => s + finished(i).length - new Set(finished(i).map((e) => e.type)).size, 0),
+  }
+}
+export const num = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
+/** Baris CSV: kutip di-escape dan sel yang diawali karakter formula dinetralkan. */
+export const csvRow = (cells: string[]) => cells.map((x) => `"${/^[=+\-@\t\r]/.test(x) ? "'" : ''}${x.replace(/"/g, '""')}"`).join(',')

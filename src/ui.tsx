@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, Info, OctagonAlert, RefreshCw, Upload, X, Inbox } from 'lucide-react'
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
+import { AlertTriangle, CheckCircle2, Info, OctagonAlert, RefreshCw, RotateCcw, Upload, X, Inbox } from 'lucide-react'
 import { SUPPORT, fmt, type DocStatus, type Priority, type Status } from './data.ts'
-import { useApp } from './store.tsx'
+import { KEY, useApp } from './store.tsx'
 
 // Logo resmi (PNG transparan di /public). size = tinggi; text=false → hanya ikon. light → kartu putih agar warna logo tetap terbaca di latar gelap.
 export const Logo = ({ size = 38, text = true, light = false }: { size?: number; text?: boolean; light?: boolean }) => {
@@ -14,7 +14,7 @@ export const StatusBadge = ({ s }: { s: Status }) => <span className={`badge ${S
 export const PriorityBadge = ({ p }: { p: Priority }) => <span className={`badge ${p === 'Tinggi' ? 'b-crit' : p === 'Sedang' ? 'b-warn' : ''}`}>{p}</span>
 const DS: Record<DocStatus, [string, string]> = { verified: ['Terverifikasi', 'b-teal'], known: ['Terdokumentasi', 'b-info'], unverified: ['Belum terverifikasi', 'b-warn'], unknown: ['Tidak diketahui', ''] }
 export const DocBadge = ({ s }: { s: DocStatus }) => <span className={`badge ${DS[s][1]}`}>{DS[s][0]}</span>
-export const docLabel = (s: DocStatus) => DS[s][0]
+export const docLabel = (s: string) => DS[s as DocStatus]?.[0] ?? s
 export const SupportBadge = ({ n }: { n: number }) => <span className={`badge ${['', 'b-info', 'b-warn', 'b-ok'][n]}`}>{SUPPORT[n]}</span>
 export const dt = fmt
 
@@ -44,10 +44,22 @@ export const Select = ({ value, onChange, opts, label }: { value: string; onChan
 export const Meter = ({ n, max = 3 }: { n: number; max?: number }) => <span className="meter" aria-hidden>{Array.from({ length: max }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}</span>
 
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { // fokus masuk ke dialog, lalu kembali ke pemicunya saat ditutup
+    const from = document.activeElement as HTMLElement | null
+    box.current?.focus()
+    return () => from?.focus()
+  }, [])
+  const trap = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab') return
+    const f = [...box.current!.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href]')].filter((x) => !x.matches(':disabled'))
+    const edge = e.shiftKey ? f[0] : f[f.length - 1]
+    if (document.activeElement === edge || (e.shiftKey && document.activeElement === box.current)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0])?.focus() }
+  }
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
   return (
     <div className="ov" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={wide ? { width: 'min(960px,100%)' } : undefined}>
+      <div ref={box} tabIndex={-1} onKeyDown={trap} className="modal" role="dialog" aria-modal="true" aria-label={title} style={wide ? { width: 'min(960px,100%)' } : undefined}>
         <header><h3>{title}</h3><button className="ib" aria-label="Tutup" onClick={onClose}><X /></button></header>
         <div className="body">{children}</div>{footer && <footer>{footer}</footer>}
       </div>
@@ -62,16 +74,22 @@ export function Toasts() {
   return <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.type === 'ok' ? '' : t.type}`} onClick={() => dismiss(t.id)}>{t.msg}</div>)}</div>
 }
 export const Empty = ({ title, text, action }: { title: string; text: string; action?: ReactNode }) => <div className="empty"><Inbox size={34} strokeWidth={1.3} /><h3>{title}</h3><p>{text}</p><div style={{ marginTop: 14 }}>{action}</div></div>
-export const ErrorState = ({ title, text, retry }: { title: string; text: string; retry: () => void }) => (
-  <div className="empty"><OctagonAlert size={34} strokeWidth={1.3} color="var(--crit)" /><h3>{title}</h3><p>{text}</p><div style={{ marginTop: 14 }}><button className="btn" onClick={retry}><RefreshCw />Coba lagi</button></div></div>
-)
-export const Skel = ({ h = 16, w = '100%' }: { h?: number; w?: string | number }) => <div className="sk" style={{ height: h, width: w }} />
-/** Simulasi pemuatan singkat agar skeleton terlihat; data sebenarnya sudah lokal. */
-export function useLoading(ms = 450, dep?: unknown) {
-  const [l, setL] = useState(true)
-  useEffect(() => { setL(true); const t = setTimeout(() => setL(false), ms); return () => clearTimeout(t) }, [ms, dep])
-  return l
+/** Menangkap error render agar satu halaman yang gagal tidak mengosongkan seluruh aplikasi. */
+export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  reset = () => { try { localStorage.removeItem(KEY) } catch { /* penyimpanan tidak tersedia */ } location.reload() }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return <div role="alert"><Empty title="Halaman tidak dapat ditampilkan" text="Muat ulang halaman. Bila tetap gagal, kembalikan data demo ke kondisi awal (perubahan Anda akan terhapus)." action={<div className="row wrap" style={{ justifyContent: 'center' }}><button className="btn pri" onClick={() => location.reload()}><RefreshCw />Muat ulang</button><button className="btn dng" onClick={this.reset}><RotateCcw />Reset data demo</button></div>} /></div>
+  }
 }
+export function download(name: string, type: string, content: string) {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([content], { type }))
+  a.href = url; a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+export const Skel = ({ h = 16, w = '100%' }: { h?: number; w?: string | number }) => <div className="sk" style={{ height: h, width: w }} />
 export function FileUpload({ label, accept, onFiles, hint }: { label: string; accept?: string; hint?: string; onFiles: (names: string[]) => void }) {
   const { toast } = useApp()
   const ref = useRef<HTMLInputElement>(null)
@@ -80,7 +98,7 @@ export function FileUpload({ label, accept, onFiles, hint }: { label: string; ac
     if (!fl?.length) return
     const bad = [...fl].find((f) => f.size > 8 * 1024 * 1024)
     if (bad) return toast(`Unggahan gagal: "${bad.name}" melebihi 8 MB.`, 'err')
-    const n = [...fl].map((f) => f.name); setNames(n); onFiles(n); toast(`${n.length} berkas dilampirkan (disimpan sebagai referensi, bukan dianalisis otomatis).`)
+    const n = [...fl].map((f) => f.name); setNames(n); onFiles(n); if (ref.current) ref.current.value = ''; toast(`${n.length} nama berkas dicatat sebagai referensi. Isi berkas tidak diunggah.`)
   }
   return (
     <div>

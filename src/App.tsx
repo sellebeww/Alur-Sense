@@ -1,21 +1,25 @@
-import { useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Building2, ChevronDown, ClipboardList, FlaskConical, HelpCircle, LayoutDashboard, LifeBuoy, LogOut, Menu, Network, RotateCcw, Search, Settings as Cog, BarChart3, Users } from 'lucide-react'
 import { useApp, ME } from './store.tsx'
-import { Logo, Toasts } from './ui.tsx'
-import type { Role } from './data.ts'
+import { ErrorBoundary, Logo, Notice, Skel, Toasts } from './ui.tsx'
+import { ROLES } from './data.ts'
 import Login from './pages/Login.tsx'
 import Company from './pages/Company.tsx'
-import Dashboard from './pages/Dashboard.tsx'
-import Investigations from './pages/Investigations.tsx'
-import Workspace from './pages/Workspace.tsx'
-import Examinations from './pages/Examinations.tsx'
-import Networks from './pages/Networks.tsx'
-import Library from './pages/Library.tsx'
-import { Buildings, BuildingDetail } from './pages/Buildings.tsx'
-import Reports from './pages/Reports.tsx'
-import Team from './pages/Team.tsx'
-import { Notifications, SettingsPage, Help } from './pages/Misc.tsx'
+// Halaman aplikasi dimuat saat dibuka agar halaman utama tetap ringan.
+const Dashboard = lazy(() => import('./pages/Dashboard.tsx'))
+const Investigations = lazy(() => import('./pages/Investigations.tsx'))
+const Workspace = lazy(() => import('./pages/Workspace.tsx'))
+const Examinations = lazy(() => import('./pages/Examinations.tsx'))
+const Networks = lazy(() => import('./pages/Networks.tsx'))
+const Library = lazy(() => import('./pages/Library.tsx'))
+const Buildings = lazy(() => import('./pages/Buildings.tsx').then((m) => ({ default: m.Buildings })))
+const BuildingDetail = lazy(() => import('./pages/Buildings.tsx').then((m) => ({ default: m.BuildingDetail })))
+const Reports = lazy(() => import('./pages/Reports.tsx'))
+const Team = lazy(() => import('./pages/Team.tsx'))
+const Notifications = lazy(() => import('./pages/Misc.tsx').then((m) => ({ default: m.Notifications })))
+const SettingsPage = lazy(() => import('./pages/Misc.tsx').then((m) => ({ default: m.SettingsPage })))
+const Help = lazy(() => import('./pages/Misc.tsx').then((m) => ({ default: m.Help })))
 
 const NAV: { h?: string; to: string; label: string; icon: typeof Bell }[] = [
   { h: 'Menu utama', to: '/dashboard', label: 'Ringkasan', icon: LayoutDashboard },
@@ -30,20 +34,23 @@ const NAV: { h?: string; to: string; label: string; icon: typeof Bell }[] = [
   { to: '/help', label: 'Pusat Bantuan', icon: HelpCircle },
 ]
 const TITLES: Record<string, string> = { dashboard: 'Ringkasan', investigations: 'Investigasi', networks: 'Jaringan Pipa', 'diagnostic-library': 'Pustaka Diagnostik', examinations: 'Catatan Pemeriksaan', reports: 'Laporan & Analitik', buildings: 'Gedung & Lokasi', team: 'Manajemen Tim', notifications: 'Notifikasi', settings: 'Pengaturan', help: 'Pusat Bantuan' }
-const ROLES: Role[] = ['Teknisi', 'Supervisor', 'Maintenance Manager', 'Administrator', 'Viewer']
 
 function Layout() {
-  const { authed, notifs, building, setBuilding, buildings, role, setRole, logout, reset, inv } = useApp()
+  const { authed, notifs, buildings, role, canEdit, setRole, logout, reset, inv } = useApp()
   const nav = useNavigate(), loc = useLocation()
   const [open, setOpen] = useState(false), [menu, setMenu] = useState(false), [q, setQ] = useState('')
-  if (!authed) return <Navigate to="/login" replace />
   const unread = notifs.filter((n) => !n.read).length
   const awaiting = inv.filter((i) => i.status === 'Menunggu Review').length
   const parts = loc.pathname.split('/').filter(Boolean)
-  const go = (e: React.FormEvent) => { e.preventDefault(); nav(`/investigations?q=${encodeURIComponent(q)}`); setQ('') }
+  const title = TITLES[parts[0]] ?? ''
+  const crumb = parts[0] === 'buildings' ? buildings.find((b) => b.id === parts[1])?.name ?? parts[1] : parts[1]
+  useEffect(() => { document.title = [crumb, title, 'AlurSense'].filter(Boolean).join(' · ') }, [crumb, title])
+  useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
+  if (!authed) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />
+  const go = (e: React.FormEvent) => { e.preventDefault(); nav(`/investigations?q=${encodeURIComponent(q.trim())}`); setQ('') }
   return (
     <div className="app">
-      <aside className={`side ${open ? 'open' : ''}`} aria-label="Navigasi utama" onClick={() => setOpen(false)}>
+      <aside className={`side ${open ? 'open' : ''}`} aria-label="Navigasi utama" onClick={() => setOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); setMenu(false) } }}>
         <div className="brand"><Logo /></div>
         {NAV.map((n) => (
           <div key={n.to}>
@@ -51,7 +58,7 @@ function Layout() {
             <NavLink to={n.to} className={({ isActive }) => `nav ${isActive || (n.to === '/diagnostic-library' && loc.pathname === '/examinations') ? 'on' : ''}`}>
               <n.icon />{n.label}
               {n.to === '/notifications' && unread > 0 && <span className="cnt">{unread}</span>}
-              {n.to === '/investigations' && awaiting > 0 && <span className="cnt" style={{ background: 'var(--warn)' }}>{awaiting}</span>}
+              {n.to === '/investigations' && awaiting > 0 && <span className="cnt" style={{ background: '#9A6A12' }}>{awaiting}</span>}
             </NavLink>
           </div>
         ))}
@@ -72,21 +79,24 @@ function Layout() {
           )}
         </div>
       </aside>
+      {open && <div className="bd" onClick={() => setOpen(false)} />}
       <div className="main">
         <header className="top">
           <button className="ib menubtn" aria-label="Buka menu" onClick={() => setOpen(true)}><Menu /></button>
-          <div className="crumb hide-m">{parts.length > 1 ? <>{TITLES[parts[0]]} / <b>{parts[1]}</b></> : <b>{TITLES[parts[0]] ?? ''}</b>}</div>
+          <div className="crumb hide-m">{parts.length > 1 ? <>{title} / <b>{crumb}</b></> : <b>{title}</b>}</div>
           <form onSubmit={go} className="search right" role="search" style={{ flex: '0 1 300px' }}><Search /><input aria-label="Cari investigasi" placeholder="Cari kasus, gedung, teknisi…" value={q} onChange={(e) => setQ(e.target.value)} /></form>
-          <select aria-label="Gedung aktif" className="hide-m" value={building} onChange={(e) => setBuilding(e.target.value)} style={{ width: 'auto', maxWidth: 220 }}>{buildings.map((b) => <option key={b.id}>{b.name}</option>)}</select>
           <button className="ib" aria-label="Notifikasi" onClick={() => nav('/notifications')}><Bell />{unread > 0 && <span className="dot" />}</button>
           <button className="ib hide-m" aria-label="Bantuan" onClick={() => nav('/help')}><LifeBuoy /></button>
         </header>
-        <main className="page" key={loc.pathname}><Outlet /></main>
+        <main className="page" key={loc.pathname + loc.search}>
+          {!canEdit && <Notice>Anda memakai peran Viewer: data hanya dapat dilihat. Ganti peran dari menu profil untuk mengubah data.</Notice>}
+          <ErrorBoundary><Suspense fallback={<Skel h={300} />}><Outlet /></Suspense></ErrorBoundary>
+        </main>
       </div>
       <nav className="bnav" aria-label="Navigasi bawah">
         {[['/dashboard', 'Ringkasan', LayoutDashboard], ['/investigations', 'Kasus', ClipboardList], ['/networks', 'Jaringan', Network], ['/notifications', 'Notifikasi', Bell]].map(([to, l, I]) => {
           const Ic = I as typeof Bell
-          return <button key={to as string} className={loc.pathname.startsWith(to as string) ? 'on' : ''} onClick={() => nav(to as string)}><Ic />{l as string}</button>
+          return <button key={to as string} aria-current={loc.pathname.startsWith(to as string) ? 'page' : undefined} className={loc.pathname.startsWith(to as string) ? 'on' : ''} onClick={() => nav(to as string)}><Ic />{l as string}</button>
         })}
       </nav>
     </div>

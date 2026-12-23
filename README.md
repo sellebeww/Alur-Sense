@@ -16,7 +16,7 @@ transparan soal ketidakpastian, dan selalu menyerahkan keputusan akhir kepada ma
 </div>
 
 > [!IMPORTANT]
-> **Demo dengan data fiktif.** Seluruh data di aplikasi ini fiktif. Tidak ada sensor atau infrastruktur nyata yang terhubung, dan semua angka efisiensi adalah ilustrasi, bukan hasil pengukuran. Lihat [Batasan](#batasan).
+> **Demo dengan data fiktif.** Seluruh data di aplikasi ini fiktif. Tidak ada sensor atau infrastruktur nyata yang terhubung, dan semua statistik dihitung dari data contoh, bukan hasil pengukuran. Lihat [Batasan](#batasan).
 
 <p align="center">
   <img src="docs/screenshots/01-landing.png" alt="Halaman utama AlurSense" width="900" />
@@ -94,7 +94,7 @@ Katalog enam jenis pemeriksaan, dari inspeksi visual sampai pemeriksaan terkenda
 </p>
 
 ### Laporan & analitik
-Lihat contoh metrik operasional (sebagian angka tetap, lihat [Batasan](#batasan)), buka laporan per investigasi, dan susun laporan yang bisa dicetak atau disimpan sebagai PDF.
+Lihat metrik operasional yang dihitung langsung dari data investigasi, buka laporan per investigasi, dan susun laporan yang bisa dicetak atau disimpan sebagai PDF.
 
 <p align="center">
   <img src="docs/screenshots/09-laporan.png" alt="Laporan dan analitik" width="900" />
@@ -110,8 +110,8 @@ Antarmuka menyesuaikan diri untuk teknisi di lapangan, dengan navigasi bawah dan
 </p>
 
 ### Lainnya
-- **Peran & persetujuan**: lima peran (Teknisi, Supervisor, Maintenance Manager, Administrator, Viewer). Persetujuan hasil dan rencana hanya untuk Supervisor, Maintenance Manager, dan Administrator.
-- **Manajemen tim**: undang, ubah peran, dan nonaktifkan pengguna (Administrator).
+- **Peran & persetujuan**: lima peran (Teknisi, Supervisor, Maintenance Manager, Administrator, Viewer). Persetujuan hasil dan rencana hanya untuk Supervisor, Maintenance Manager, dan Administrator. Viewer hanya dapat melihat.
+- **Manajemen tim**: undang, ubah peran, nonaktifkan, dan aktifkan kembali pengguna (Administrator).
 - **Gedung & lokasi**, **notifikasi**, **pengaturan**, dan **pusat bantuan**.
 
 ---
@@ -148,7 +148,7 @@ Buka alamat yang ditampilkan (biasanya `http://localhost:5173`). Kredensial logi
 | `npm run dev` | Server pengembangan |
 | `npm run build` | Cek tipe TypeScript lalu build produksi ke `dist/` |
 | `npm run preview` | Pratinjau hasil build |
-| `npm test` | Tes mesin rekomendasi dan prinsip desain (Vitest) |
+| `npm test` | Tes mesin rekomendasi, data, dan prinsip desain (Vitest) |
 | `npm run typecheck` | Cek tipe TypeScript |
 | `npm run lint` | Lint dengan oxlint |
 
@@ -183,16 +183,17 @@ flowchart LR
 
 - **`recommend(inv, net)`** menghitung ketidakpastian waktu, topologi, dan lokasi, lalu memberi peringkat pemeriksaan beserta alasannya. Fungsi ini juga menandai bukti yang belum cukup, bertentangan, atau jaringan yang belum lengkap.
 - **`applyResult(...)`** mencatat hasil pemeriksaan: menambah bukti, menggeser dukungan hipotesis satu tingkat (0 sampai 3), dan menyimpan peringkat sebelumnya ke riwayat. Data berkualitas rendah dicatat tanpa mengubah dukungan.
+- **`rejectResult(...)`** membatalkan pengaruh hasil yang ditolak supervisor terhadap hipotesis dan ketidakpastian. Catatan dan buktinya tetap tersimpan dengan tanda ditolak.
+- Pemeriksaan terkendali hanya bisa dicatat hasilnya setelah rencananya disetujui.
 - Tingkat dukungan tertinggi adalah **"Dukungan kuat"**. Tidak ada status "terkonfirmasi" di model data hipotesis, dan prinsip ini dijaga oleh `engine.test.ts` serta `principle.test.tsx`.
 
 ## Batasan
 
 - **Bukan alat diagnosis.** Bobot, penalti, dan persentase di mesin rekomendasi bersifat ilustratif dan belum divalidasi secara rekayasa atau terhadap kasus nyata.
 - **Data hanya di satu peramban.** Tidak ada sinkronisasi antarpengguna, dan menghapus data situs akan menghapus perubahan.
-- **Sebagian angka ditulis tetap di kode.** Contohnya efisiensi 18%, rata-rata 4,2 pemeriksaan, durasi 6,4 hari, dan grafik tren. Angka ini tidak berubah mengikuti data yang Anda masukkan.
-- **Login, peran, undangan, dan berbagi laporan hanya simulasi.** Peran dapat diganti dari menu profil, dan Viewer masih bisa mengubah data, jadi peran dan persetujuan supervisor bukan kontrol keamanan. Tidak ada email yang dikirim. Jangan masukkan data sungguhan.
-- **Menolak hasil pemeriksaan tidak membatalkan pengaruhnya.** Status review berubah menjadi "Ditolak", tetapi dukungan hipotesis dan bukti yang sudah tercatat tetap.
-- **Elemen jaringan baru belum bisa ditambahkan.** Hanya status dan catatan elemen demo yang bisa diubah.
+- **Login, peran, undangan, dan berbagi laporan hanya simulasi.** Aplikasi membatasi aksi menurut peran, tetapi siapa pun dapat mengganti peran dari menu profil dan semuanya berjalan di peramban, jadi ini bukan kontrol keamanan. Tidak ada email yang dikirim. Jangan masukkan data sungguhan.
+- **Diagram jaringan hanya tersedia untuk Gedung Sentra Utama.** Elemen baru belum bisa ditambahkan; hanya status dan catatan elemen demo yang bisa diubah.
+- **Antarmuka hanya berbahasa Indonesia.**
 - **Lampiran tidak diunggah, disimpan, atau dianalisis.** Aplikasi hanya membaca nama dan ukuran berkas. Tidak ada pula pembacaan sensor maupun ekstraksi jaringan otomatis dari dokumen.
 
 ---

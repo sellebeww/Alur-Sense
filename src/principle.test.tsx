@@ -12,9 +12,9 @@ const seed = SEED_INV[0]
 const kuat: Inv = { ...seed, hyps: seed.hyps.map((h, i) => (i === 0 ? { ...h, support: 3 } : h)) }
 const tanpaBukti: Inv = { ...seed, evidence: [], hyps: seed.hyps.map((h) => ({ ...h, support: 0 })) }
 
-const text = (inv: Inv, path: string) => {
+const text = (inv: Inv, path: string, role = 'Teknisi') => {
   const state = JSON.stringify({ inv: [inv], net: SEED_NET, netHist: [], users: [], buildings: [], notifs: [], audit: [] })
-  vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'alursense-demo-v1' ? state : null) })
+  vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'alursense-demo-v1' ? state : k === 'alursense-role' ? role : null) })
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}><Provider><Routes>
       <Route path="/plan" element={<DiagnosticPlan inv={inv} />} />
@@ -36,4 +36,14 @@ test.each(CASES)('%s, %s: lokasi tidak dinyatakan terkonfirmasi', (_page, _case,
 test('tanpa bukti, rencana diagnostik tidak menampilkan rekomendasi', () => {
   expect(text(tanpaBukti, '/plan')).not.toContain('Langkah berikutnya yang direkomendasikan')
   expect(text(kuat, '/plan')).toContain('Langkah berikutnya yang direkomendasikan')
+})
+test('Viewer tidak ditawari aksi yang mengubah data', () => {
+  const aksi = /Catat Hasil|Ubah Detail|Tugaskan Teknisi|Terima Rekomendasi|Tunda Pemeriksaan/
+  for (const path of ['/plan', `/investigations/${seed.id}`]) {
+    expect(text(kuat, path)).toMatch(aksi)
+    expect(text(kuat, path, 'Viewer')).not.toMatch(aksi)
+  }
+})
+test('laporan untuk kasus yang tidak ada menampilkan pemberitahuan, bukan error', () => {
+  expect(text(seed, '/reports?case=AS-9999').replace(/\n/g, '')).toContain('Kasus AS-9999 tidak ditemukan')
 })
