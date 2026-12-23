@@ -145,6 +145,17 @@ Buka alamat yang ditampilkan (biasanya `http://localhost:5173`). Kredensial logi
 | `npm run typecheck` | Cek tipe TypeScript |
 | `npm run lint` | Lint dengan oxlint |
 
+### CI dan deploy statis
+
+Workflow [CI](.github/workflows/ci.yml) menjalankan lint, test, cek tipe, dan build pada setiap push ke `main` dan setiap pull request.
+
+Deploy demo ke GitHub Pages hanya berjalan bila dipicu manual:
+
+1. Buka **Settings → Pages** di repo, lalu pilih **Source: GitHub Actions** (cukup sekali).
+2. Buka **Actions → CI → Run workflow** pada cabang `main`. URL demo muncul di job `deploy`.
+
+Isi `dist/` memakai path relatif dan hash routing, jadi dapat juga diunggah ke hosting statis lain tanpa aturan rewrite.
+
 Data demo dapat dikembalikan lewat menu profil → **Reset data demo**.
 
 ---

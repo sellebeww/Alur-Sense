@@ -5,7 +5,7 @@ import { useApp } from './store.tsx'
 
 // Logo resmi (PNG transparan di /public). size = tinggi; text=false → hanya ikon. light → kartu putih agar warna logo tetap terbaca di latar gelap.
 export const Logo = ({ size = 38, text = true, light = false }: { size?: number; text?: boolean; light?: boolean }) => {
-  const img = <img src={text ? '/logo.png' : '/logo-mark.png'} alt="AlurSense" style={{ display: 'block', height: size, width: 'auto' }} />
+  const img = <img src={import.meta.env.BASE_URL + (text ? 'logo.png' : 'logo-mark.png')} alt="AlurSense" style={{ display: 'block', height: size, width: 'auto' }} />
   return light ? <span style={{ display: 'inline-flex', alignSelf: 'flex-start', background: '#fff', borderRadius: 14, padding: '10px 18px', boxShadow: '0 6px 20px rgba(0,0,0,.18)' }}>{img}</span> : img
 }
 
