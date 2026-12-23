@@ -73,14 +73,14 @@ Hasilnya berupa peringkat, perbandingan antaropsi, dan bagian **"Mengapa rekomen
   <img src="docs/screenshots/06-rencana-diagnostik.png" alt="Rencana diagnostik dan rekomendasi" width="900" />
 </p>
 
-Saat hasil pemeriksaan saling bertentangan, aplikasi menampilkan peringatan dan tidak lagi menyebut hipotesis mana pun berdukungan kuat.
+Saat hasil pemeriksaan saling bertentangan, rencana diagnostik menampilkan peringatan dan menyembunyikan pemberitahuan "dukungan kuat". Label tingkat dukungan di kartu hipotesis tetap tampil.
 
 <p align="center">
   <img src="docs/screenshots/12-bukti-bertentangan.png" alt="Peringatan hasil pemeriksaan yang bertentangan" width="900" />
 </p>
 
 ### Peta jaringan pipa interaktif
-Diagram skematik dengan geser, zoom, dan lapisan yang bisa dinyalakan atau dimatikan. Setiap elemen punya status dokumentasi (terverifikasi, terdokumentasi, belum terverifikasi, tidak diketahui). Tersedia editor elemen, impor dokumentasi, dan riwayat perubahan.
+Diagram skematik dengan geser, zoom, dan lapisan yang bisa dinyalakan atau dimatikan. Setiap elemen punya status dokumentasi (terverifikasi, terdokumentasi, belum terverifikasi, tidak diketahui). Status dan catatan elemen bisa diperbarui, dan perubahannya tercatat di riwayat.
 
 <p align="center">
   <img src="docs/screenshots/07-jaringan-pipa.png" alt="Peta jaringan pipa" width="900" />
@@ -94,7 +94,7 @@ Katalog enam jenis pemeriksaan, dari inspeksi visual sampai pemeriksaan terkenda
 </p>
 
 ### Laporan & analitik
-Pantau metrik operasional, lihat laporan per investigasi, dan susun laporan yang bisa dicetak atau disimpan sebagai PDF.
+Lihat contoh metrik operasional (sebagian angka tetap, lihat [Batasan](#batasan)), buka laporan per investigasi, dan susun laporan yang bisa dicetak atau disimpan sebagai PDF.
 
 <p align="center">
   <img src="docs/screenshots/09-laporan.png" alt="Laporan dan analitik" width="900" />
@@ -131,7 +131,7 @@ Antarmuka menyesuaikan diri untuk teknisi di lapangan, dengan navigasi bawah dan
 
 ## Menjalankan secara lokal
 
-Prasyarat: [Node.js](https://nodejs.org) 22 atau lebih baru.
+Prasyarat: [Node.js](https://nodejs.org) 22.12 atau lebih baru.
 
 ```bash
 # 1. Pasang dependensi
@@ -189,9 +189,11 @@ flowchart LR
 
 - **Bukan alat diagnosis.** Bobot, penalti, dan persentase di mesin rekomendasi bersifat ilustratif dan belum divalidasi secara rekayasa atau terhadap kasus nyata.
 - **Data hanya di satu peramban.** Tidak ada sinkronisasi antarpengguna, dan menghapus data situs akan menghapus perubahan.
-- **Login dan peran hanya simulasi.** Peran dapat diganti dari menu profil, jadi persetujuan supervisor bukan kontrol keamanan. Jangan masukkan data sungguhan.
+- **Sebagian angka ditulis tetap di kode.** Contohnya efisiensi 18%, rata-rata 4,2 pemeriksaan, durasi 6,4 hari, dan grafik tren. Angka ini tidak berubah mengikuti data yang Anda masukkan.
+- **Login, peran, undangan, dan berbagi laporan hanya simulasi.** Peran dapat diganti dari menu profil, dan Viewer masih bisa mengubah data, jadi peran dan persetujuan supervisor bukan kontrol keamanan. Tidak ada email yang dikirim. Jangan masukkan data sungguhan.
 - **Menolak hasil pemeriksaan tidak membatalkan pengaruhnya.** Status review berubah menjadi "Ditolak", tetapi dukungan hipotesis dan bukti yang sudah tercatat tetap.
-- **Lampiran tidak diunggah atau dianalisis.** Tidak ada pula pembacaan sensor maupun ekstraksi jaringan otomatis dari dokumen.
+- **Elemen jaringan baru belum bisa ditambahkan.** Hanya status dan catatan elemen demo yang bisa diubah.
+- **Lampiran tidak diunggah, disimpan, atau dianalisis.** Aplikasi hanya membaca nama dan ukuran berkas. Tidak ada pula pembacaan sensor maupun ekstraksi jaringan otomatis dari dokumen.
 
 ---
 
