@@ -15,6 +15,9 @@ transparan soal ketidakpastian, dan selalu menyerahkan keputusan akhir kepada ma
 
 </div>
 
+> [!IMPORTANT]
+> **Demo dengan data fiktif.** Seluruh data di aplikasi ini fiktif. Tidak ada sensor atau infrastruktur nyata yang terhubung, dan semua angka efisiensi adalah ilustrasi, bukan hasil pengukuran. Lihat [Batasan](#batasan).
+
 <p align="center">
   <img src="docs/screenshots/01-landing.png" alt="Halaman utama AlurSense" width="900" />
 </p>
@@ -31,8 +34,6 @@ Mencari sumber kebocoran di jaringan pipa gedung sering berujung pada tebak-teba
 4. **Review & dokumentasikan** hasilnya dalam laporan yang siap dicetak.
 
 > **Prinsip desain.** AlurSense tidak pernah memulai pengujian fisik secara otomatis, tidak pernah menyatakan lokasi kebocoran sebagai "terkonfirmasi" tanpa bukti, dan selalu menampilkan ketidakpastian. Rekomendasi bersifat penjelasan informatif, bukan diagnosis.
-
-> **Catatan demo.** Seluruh data di aplikasi ini fiktif. Tidak ada sensor atau infrastruktur nyata yang terhubung, dan semua angka efisiensi adalah ilustrasi, bukan hasil pengukuran.
 
 ---
 
@@ -70,6 +71,12 @@ Hasilnya berupa peringkat, perbandingan antaropsi, dan bagian **"Mengapa rekomen
 
 <p align="center">
   <img src="docs/screenshots/06-rencana-diagnostik.png" alt="Rencana diagnostik dan rekomendasi" width="900" />
+</p>
+
+Saat hasil pemeriksaan saling bertentangan, aplikasi menampilkan peringatan dan tidak lagi menyebut hipotesis mana pun berdukungan kuat.
+
+<p align="center">
+  <img src="docs/screenshots/12-bukti-bertentangan.png" alt="Peringatan hasil pemeriksaan yang bertentangan" width="900" />
 </p>
 
 ### Peta jaringan pipa interaktif
@@ -157,6 +164,34 @@ Deploy demo ke GitHub Pages hanya berjalan bila dipicu manual:
 Isi `dist/` memakai path relatif dan hash routing, jadi dapat juga diunggah ke hosting statis lain tanpa aturan rewrite.
 
 Data demo dapat dikembalikan lewat menu profil → **Reset data demo**.
+
+---
+
+## Arsitektur
+
+Aplikasi berjalan sepenuhnya di peramban, tanpa backend.
+
+```mermaid
+flowchart LR
+  data["data.ts<br/>tipe dan data demo fiktif"] --> store["store.tsx<br/>state global"]
+  store <--> ls[("localStorage")]
+  store --> pages["pages/<br/>tampilan"]
+  pages -->|"catat hasil"| store
+  store -->|"applyResult"| engine["engine.ts<br/>fungsi murni"]
+  pages -->|"recommend"| engine
+```
+
+- **`recommend(inv, net)`** menghitung ketidakpastian waktu, topologi, dan lokasi, lalu memberi peringkat pemeriksaan beserta alasannya. Fungsi ini juga menandai bukti yang belum cukup, bertentangan, atau jaringan yang belum lengkap.
+- **`applyResult(...)`** mencatat hasil pemeriksaan: menambah bukti, menggeser dukungan hipotesis satu tingkat (0 sampai 3), dan menyimpan peringkat sebelumnya ke riwayat. Data berkualitas rendah dicatat tanpa mengubah dukungan.
+- Tingkat dukungan tertinggi adalah **"Dukungan kuat"**. Tidak ada status "terkonfirmasi" di model data hipotesis, dan prinsip ini dijaga oleh `engine.test.ts` serta `principle.test.tsx`.
+
+## Batasan
+
+- **Bukan alat diagnosis.** Bobot, penalti, dan persentase di mesin rekomendasi bersifat ilustratif dan belum divalidasi secara rekayasa atau terhadap kasus nyata.
+- **Data hanya di satu peramban.** Tidak ada sinkronisasi antarpengguna, dan menghapus data situs akan menghapus perubahan.
+- **Login dan peran hanya simulasi.** Peran dapat diganti dari menu profil, jadi persetujuan supervisor bukan kontrol keamanan. Jangan masukkan data sungguhan.
+- **Menolak hasil pemeriksaan tidak membatalkan pengaruhnya.** Status review berubah menjadi "Ditolak", tetapi dukungan hipotesis dan bukti yang sudah tercatat tetap.
+- **Lampiran tidak diunggah atau dianalisis.** Tidak ada pula pembacaan sensor maupun ekstraksi jaringan otomatis dari dokumen.
 
 ---
 
