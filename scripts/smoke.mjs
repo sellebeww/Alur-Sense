@@ -29,8 +29,8 @@ try {
     await page.locator('.rpt').waitFor()
     await page.emulateMedia({ media: 'print' })
     await page.setViewportSize({ width: 688, height: 1000 })
-    const print = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth, nav: [...document.querySelectorAll('.side,.top,.bnav,.noprint')].filter((e) => e.offsetHeight).length, animations: document.getAnimations().length }))
-    if (print.overflow > 1 || print.nav || print.animations) bad.push(`cetak: ${JSON.stringify(print)}`)
+    const print = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth, nav: [...document.querySelectorAll('.side,.top,.bnav,.noprint')].filter((e) => e.offsetHeight).length, animations: document.getAnimations().map((a) => a.animationName ?? a.transitionProperty) }))
+    if (print.overflow > 1 || print.nav || print.animations.length) bad.push(`cetak: ${JSON.stringify(print)}`)
     if (process.env.PDF) await page.pdf({ path: process.env.PDF, format: 'A4', preferCSSPageSize: true })
     await page.close()
   }
