@@ -7,6 +7,8 @@
 Platform diagnostik jaringan pipa gedung: investigasi kebocoran yang sistematis,
 transparan soal ketidakpastian, dan selalu menyerahkan keputusan akhir kepada manusia.
 
+**[Buka demo](https://sellebeww.github.io/Alur-Sense/)**
+
 ![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
@@ -157,10 +159,7 @@ Buka alamat yang ditampilkan (biasanya `http://localhost:5173`). Kredensial logi
 
 Workflow [CI](.github/workflows/ci.yml) menjalankan audit dependensi, lint, test, cek tipe, build, serta uji asap di Chromium, Firefox, dan WebKit pada setiap push ke `main` dan setiap pull request.
 
-Deploy demo ke GitHub Pages hanya berjalan bila dipicu manual:
-
-1. Buka **Settings → Pages** di repo, lalu pilih **Source: GitHub Actions** (cukup sekali).
-2. Buka **Actions → CI → Run workflow** pada cabang `main`. URL demo muncul di job `deploy`.
+Demo di GitHub Pages tidak diperbarui otomatis. Untuk menayangkan versi terbaru, buka **Actions → CI → Run workflow** pada cabang `main`; deploy berjalan setelah semua pemeriksaan lolos. Bila memakai fork, pilih dulu **Settings → Pages → Source: GitHub Actions**.
 
 Isi `dist/` memakai path relatif dan hash routing, jadi dapat juga diunggah ke hosting statis lain tanpa aturan rewrite.
 
