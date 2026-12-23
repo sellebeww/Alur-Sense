@@ -149,12 +149,13 @@ Buka alamat yang ditampilkan (biasanya `http://localhost:5173`). Kredensial logi
 | `npm run build` | Cek tipe TypeScript lalu build produksi ke `dist/` |
 | `npm run preview` | Pratinjau hasil build |
 | `npm test` | Tes mesin rekomendasi, data, dan prinsip desain (Vitest) |
+| `npm run test:browser -- firefox` | Uji asap hasil build di `chromium`, `firefox`, atau `webkit`. Jalankan `npm run build` dan `npx playwright install` lebih dulu |
 | `npm run typecheck` | Cek tipe TypeScript |
 | `npm run lint` | Lint dengan oxlint |
 
 ### CI dan deploy statis
 
-Workflow [CI](.github/workflows/ci.yml) menjalankan lint, test, cek tipe, dan build pada setiap push ke `main` dan setiap pull request.
+Workflow [CI](.github/workflows/ci.yml) menjalankan audit dependensi, lint, test, cek tipe, build, serta uji asap di Chromium, Firefox, dan WebKit pada setiap push ke `main` dan setiap pull request.
 
 Deploy demo ke GitHub Pages hanya berjalan bila dipicu manual:
 
@@ -163,7 +164,7 @@ Deploy demo ke GitHub Pages hanya berjalan bila dipicu manual:
 
 Isi `dist/` memakai path relatif dan hash routing, jadi dapat juga diunggah ke hosting statis lain tanpa aturan rewrite.
 
-Data demo dapat dikembalikan lewat menu profil → **Reset data demo**.
+Bila data contoh di `data.ts` berubah, naikkan versi `KEY` di `store.tsx` supaya peramban lama memuat data baru. Data demo juga dapat dikembalikan lewat menu profil → **Reset data demo**.
 
 ---
 
@@ -211,6 +212,7 @@ src/
 ├── ui.tsx           # Komponen UI bersama
 └── pages/           # Halaman: Dashboard, Investigations, Workspace, Networks, ...
 public/              # Logo dan favicon
+scripts/smoke.mjs    # Uji asap lintas peramban
 docs/screenshots/    # Tangkapan layar untuk README
 ```
 
