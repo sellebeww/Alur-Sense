@@ -4,7 +4,8 @@ import { applyResult, rejectResult, type ResultInput } from './engine.ts'
 
 interface S { inv: Inv[]; net: NetEl[]; netHist: NetChange[]; users: User[]; buildings: Building[]; notifs: Notif[]; audit: Audit[]; templates: Template[]; imports: ImportFile[]; settings: Settings }
 const seed = (): S => structuredClone({ inv: SEED_INV, net: SEED_NET, netHist: SEED_NETHIST, users: SEED_USERS, buildings: SEED_BUILDINGS, notifs: SEED_NOTIFS, audit: SEED_AUDIT, templates: [], imports: [], settings: SEED_SETTINGS })
-export const KEY = 'alursense-demo-v1'
+// Naikkan versi saat data contoh berubah, supaya peramban lama memuat data baru.
+export const KEY = 'alursense-demo-v2'
 // Data tersimpan dari versi lama dilengkapi dengan nilai awal; bentuk yang rusak diabaikan.
 const load = (): S => {
   const d = seed()

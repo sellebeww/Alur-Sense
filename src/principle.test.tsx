@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { SEED_INV, SEED_NET, type Inv } from './data.ts'
-import { Provider } from './store.tsx'
+import { KEY, Provider } from './store.tsx'
 import DiagnosticPlan from './pages/DiagnosticPlan.tsx'
 import Reports from './pages/Reports.tsx'
 import Workspace from './pages/Workspace.tsx'
@@ -14,7 +14,7 @@ const tanpaBukti: Inv = { ...seed, evidence: [], hyps: seed.hyps.map((h) => ({ .
 
 const text = (inv: Inv, path: string, role = 'Teknisi') => {
   const state = JSON.stringify({ inv: [inv], net: SEED_NET, netHist: [], users: [], buildings: [], notifs: [], audit: [] })
-  vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'alursense-demo-v1' ? state : k === 'alursense-role' ? role : null) })
+  vi.stubGlobal('localStorage', { getItem: (k: string) => (k === KEY ? state : k === 'alursense-role' ? role : null) })
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}><Provider><Routes>
       <Route path="/plan" element={<DiagnosticPlan inv={inv} />} />
