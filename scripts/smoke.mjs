@@ -24,13 +24,13 @@ try {
       const r = await page.evaluate(() => ({ error: document.body.innerText.includes('Halaman tidak dapat ditampilkan'), overflow: document.documentElement.scrollWidth - innerWidth, brokenImages: [...document.images].filter((i) => i.complete && !i.naturalWidth).length }))
       if (r.error || r.overflow > 1 || r.brokenImages) bad.push(`${viewport.width} /${path}: ${JSON.stringify(r)}`)
     }
-    // Laporan selebar area isi A4 tidak boleh terpotong, dan navigasi tidak ikut tercetak.
+    // Laporan selebar area isi A4 tidak boleh terpotong, navigasi tidak ikut tercetak, dan animasi tidak membuat cetakan pudar.
     await page.goto('http://localhost:4319/#/reports?case=AS-0261')
     await page.locator('.rpt').waitFor()
     await page.emulateMedia({ media: 'print' })
     await page.setViewportSize({ width: 688, height: 1000 })
-    const print = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth, nav: [...document.querySelectorAll('.side,.top,.bnav,.noprint')].filter((e) => e.offsetHeight).length }))
-    if (print.overflow > 1 || print.nav) bad.push(`cetak: ${JSON.stringify(print)}`)
+    const print = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth, nav: [...document.querySelectorAll('.side,.top,.bnav,.noprint')].filter((e) => e.offsetHeight).length, animations: document.getAnimations().length }))
+    if (print.overflow > 1 || print.nav || print.animations) bad.push(`cetak: ${JSON.stringify(print)}`)
     if (process.env.PDF) await page.pdf({ path: process.env.PDF, format: 'A4', preferCSSPageSize: true })
     await page.close()
   }
